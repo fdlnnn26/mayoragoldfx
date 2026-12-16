@@ -920,8 +920,9 @@ function csUpsellHtml(limitHit){
       <div>› Trading Journal, Kalkulator Lot &amp; Risk, Kalkulator Swap</div>
       <div>› Sinyal harian XAU/USD, live session &amp; komunitas VIP 24 jam</div>
     </div>
-    <a href="WA1" target="_blank" rel="noopener noreferrer" class="vll-btn">Hubungi Admin →</a>
-  </div>`.replace('WA1','__WA1__');
+    <a href="https://wa.me/6285773375679?text=Halo%20Admin,%20saya%20ingin%20upgrade%20ke%20VIP!" target="_blank" rel="noopener noreferrer" class="vll-btn" style="display:inline-block;margin:4px">Admin 1 →</a>
+    <a href="https://wa.me/6285717426626?text=Halo%20Admin,%20saya%20ingin%20upgrade%20ke%20VIP!" target="_blank" rel="noopener noreferrer" class="vll-btn" style="display:inline-block;margin:4px">Admin 2 →</a>
+  </div>`;
 }
 
 function consultRender(pending){
@@ -995,8 +996,7 @@ function consultRender(pending){
   if(up){
     if(vip){ up.style.display='none'; up.innerHTML=''; }
     else{
-      up.innerHTML = csUpsellHtml(blocked)
-        .replace('__WA1__','https://wa.me/6289681470758?text=Halo%20Admin,%20saya%20ingin%20upgrade%20ke%20VIP!');
+      up.innerHTML = csUpsellHtml(blocked);
       up.style.display='block';
     }
   }
