@@ -107,7 +107,7 @@ function chart(paths,N,ru){
   c.strokeStyle='#E8C96A';c.lineWidth=3.5;c.lineJoin='round';c.beginPath();m.forEach(function(v,i){i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v))});c.stroke();
 }
 function mount(){
-  var host=document.getElementById('vip-cnt-dash');
+  var host=(document.getElementById('jr-actions')||document.getElementById('vip-cnt-dash'));
   if(!host||host.querySelector('.rs-open'))return;
   if(!document.getElementById('rs-btn-style')){var s=document.createElement('style');s.id='rs-btn-style';s.textContent=CSS;document.head.appendChild(s)}
   var b=el('<div class="rs-bar"><button class="rs-open" type="button">Cek Keamanan Strategi</button></div>');

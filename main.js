@@ -117,7 +117,7 @@ var MOTION_SELECTOR = [
   '.about-card','.testi-card','.news-card','.news-featured','.seo-col-card','.faq-item',
   '.seo-trust-card','.mod-card','.vip-price-card','.scard','.news-sidebar-card','.note-card',
   '.fp-card','.about-header','.testi-header','.news-top','.cta-inner','.nsc-item',
-  '.page-title','.page-sub','.seo-h1','.seo-h2'
+  '.page-title','.page-sub','.seo-h1','.seo-h2','.sx-anim','.faq-item'
 ].join(',');
 
 function enhanceMotion(root){
@@ -279,6 +279,7 @@ function goPage(p){
   var _mobBackdrop=document.getElementById('mob-nav-backdrop');
   if(_mobBackdrop)_mobBackdrop.classList.remove('open');
   window.scrollTo(0,0);
+  setTimeout(function(){document.querySelectorAll('.page.active .tl-sw.on').forEach(function(el){var w=el.parentNode;w.scrollLeft=el.offsetLeft-(w.clientWidth-el.clientWidth)/2;});},30);
 
   /* Update URL path untuk SEO (path-based routing, home = "/") */
   var newPath = (p === 'home') ? '/' : '/' + p;
@@ -362,6 +363,8 @@ window.goJournalTab=function(n){
 window.fltHist=function(f,btn){window._histFlt=f;document.querySelectorAll('.flt-btn').forEach(function(b){b.classList.remove('on');});btn.classList.add('on');window._renderHistory&&window._renderHistory();};
 window._histFlt='all';
 
+/* Hasil kalkulator ada di bawah form: geser otomatis kalau belum terlihat di layar (HP maupun laptop) */
+window._scrollRes=function(id){var el=document.getElementById(id);if(el&&el.getBoundingClientRect().top>window.innerHeight*0.55)setTimeout(function(){el.scrollIntoView({behavior:'smooth',block:'start'});},80);};
 /* Lot & Risk Calculator (VIP) */
 window.calcLotRisk=function(){
   var modal=parseFloat(document.getElementById('calc-modal').value);
@@ -389,7 +392,7 @@ window.calcLotRisk=function(){
   var riskNote=document.getElementById('calc-risk-note');
   if(risk>5){
     riskNote.style.display='block';
-    riskNote.innerHTML='<div class="acc-sec-t" style="color:var(--red)">⚠ Risk per Trade Tergolong Tinggi</div><div style="font-size:.7rem;color:var(--text2);line-height:1.95">Risk '+risk+'% per trade cukup besar. Kebanyakan trader profesional menjaga risk di kisaran 1–2% per trade agar modal tetap aman dari rangkaian loss berturut-turut.</div>';
+    riskNote.innerHTML='<div class="tl-note-t">⚠ Risk per Trade Tergolong Tinggi</div><div>Risk '+risk+'% per trade cukup besar. Kebanyakan trader profesional menjaga risk di kisaran 1–2% per trade agar modal tetap aman dari rangkaian loss berturut-turut.</div>';
   }else{
     riskNote.style.display='none';
   }
@@ -397,12 +400,13 @@ window.calcLotRisk=function(){
   var centNote=document.getElementById('calc-cent-note');
   if(lot<0.01){
     centNote.style.display='block';
-    centNote.innerHTML='<div class="acc-sec-t" style="color:var(--gold)">Saran: Pakai Akun Cent</div><div style="font-size:.7rem;color:var(--text2);line-height:1.95">Dengan modal $'+modal.toFixed(2)+', risk '+risk+'%, dan SL '+sl+' poin, lot size yang dibutuhkan ('+lot.toFixed(4)+') lebih kecil dari minimum lot di akun standard (0.01). Supaya money management tetap presisi sesuai rencana risk kamu, lebih cocok pakai <strong style="color:var(--gold)">Akun Cent</strong> — modal yang sama akan terasa lebih besar (cth: $'+modal.toFixed(2)+' setara ¢'+(modal*100).toFixed(0)+'), sehingga lot size minimum jadi realistis untuk diterapkan tanpa memperbesar risk di luar rencana.</div>';
+    centNote.innerHTML='<div class="tl-note-t">Saran: Pakai Akun Cent</div><div>Dengan modal $'+modal.toFixed(2)+', risk '+risk+'%, dan SL '+sl+' poin, lot size yang dibutuhkan ('+lot.toFixed(4)+') lebih kecil dari minimum lot di akun standard (0.01). Supaya money management tetap presisi sesuai rencana risk kamu, lebih cocok pakai <strong>Akun Cent</strong> — modal yang sama akan terasa lebih besar (cth: $'+modal.toFixed(2)+' setara ¢'+(modal*100).toFixed(0)+'), sehingga lot size minimum jadi realistis untuk diterapkan tanpa memperbesar risk di luar rencana.</div>';
   }else{
     centNote.style.display='none';
   }
 
   document.getElementById('calc-result').style.display='block';
+  window._scrollRes('calc-result');
 };
 
 /* ===== MARKET SESSIONS ===== */
@@ -446,39 +450,39 @@ window.calcLotRisk=function(){
       actvEl.style.color=active.length>=2?'var(--green)':active.length===1?'var(--gold)':'var(--text3)';
     }
 
-    // Session cards
+    // Rebuild cards + map only when state/minute changes (hindari re-render tiap detik)
+    var sig=SESSIONS.map(function(x){return isOpen(x)?1:0;}).join('')+'-'+wib.getHours()+':'+wib.getMinutes();
+    if(sig===renderSessions._sig) return;
+    renderSessions._sig=sig;
+
     var grid=document.getElementById('sess-cards-grid');
     if(grid){
       grid.innerHTML=SESSIONS.map(function(s){
         var open=isOpen(s);
-        return '<div style="background:var(--bg3);border:1px solid '+(open?s.color+' ':'var(--card-border)')+';border-radius:18px;padding:18px 20px;transition:border-color .3s">'
-          +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">'
-          +'<span style="font-size:.54rem;letter-spacing:.15em;text-transform:uppercase;color:var(--text3)">'+s.name+'</span>'
-          +'<span style="font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;padding:2px 8px;border-radius:8px;'+(open?'background:'+s.color+'22;border:1px solid '+s.color+';color:'+s.color:'background:var(--bg4);border:1px solid var(--card-border);color:var(--text3)')+'">'+( open?'OPEN NOW':'CLOSED')+'</span>'
-          +'</div>'
-          +'<div style="font-family:\'Space Grotesk\',sans-serif;font-size:1.8rem;font-weight:600;color:var(--text);line-height:1;margin-bottom:8px">'+s.name+'</div>'
-          +'<div style="font-size:.62rem;color:var(--text2);margin-bottom:4px"><b style="color:var(--text)">Market focus:</b> '+s.focus+'</div>'
-          +'<div style="font-size:.58rem;color:var(--text3);margin-top:6px">WIB: '+s.wib+'</div>'
+        return '<div class="tl-sess'+(open?' open':'')+'" style="--c:'+s.color+'">'
+          +'<div class="tl-sess-top"><span class="tl-sess-t"><i></i>Sesi</span>'
+          +'<span class="tl-pill">'+(open?'Open Now':'Closed')+'</span></div>'
+          +'<div class="tl-sess-n">'+s.name+'</div>'
+          +'<div class="tl-sess-f"><b>Market focus:</b> '+s.focus+'</div>'
+          +'<div class="tl-sess-w">WIB: '+s.wib+'</div>'
           +'</div>';
       }).join('');
     }
 
-    // 24hr bar
+    // 24h map: satu lajur per sesi, bar yang melewati tengah malam dipecah dua
     var bar=document.getElementById('sess-bar-24');
     if(bar){
-      var totalMins=24*60;
-      bar.innerHTML=SESSIONS.map(function(s){
-        var openMins=(s.utcOpen+7)*60%1440;
-        var closeMins=(s.utcClose+7)*60%1440;
-        var dur=(closeMins>openMins)?(closeMins-openMins):(1440-openMins+closeMins);
-        var leftPct=openMins/totalMins*100;
-        var widthPct=dur/totalMins*100;
-        return '<div style="position:absolute;top:6px;height:32px;border-radius:10px;background:'+s.color+'55;border:1px solid '+s.color+';opacity:'+(isOpen(s)?1:.55)+';left:'+leftPct+'%;width:'+widthPct+'%;min-width:2px" title="'+s.name+'"></div>';
-      }).join('');
-      // Current time marker
-      var nowMins=wib.getHours()*60+wib.getMinutes();
-      var pct=nowMins/totalMins*100;
-      bar.innerHTML+='<div style="position:absolute;top:0;bottom:0;width:2px;background:var(--gold);left:'+pct+'%;border-radius:6px;box-shadow:0 0 6px var(--gold)"></div>';
+      var html='';
+      SESSIONS.forEach(function(s,i){
+        var openM=((s.utcOpen+7)*60)%1440, closeM=((s.utcClose+7)*60)%1440;
+        var segs=closeM>openM?[[openM,closeM]]:[[openM,1440],[0,closeM]];
+        segs.forEach(function(g,k){
+          if(g[1]<=g[0]) return;
+          html+='<div class="tl-bar'+(isOpen(s)?' open':'')+'" title="'+s.name+' · WIB '+s.wib+'" style="--c:'+s.color+';top:'+(8+i*28)+'px;left:'+(g[0]/14.4)+'%;width:'+((g[1]-g[0])/14.4)+'%">'+(k===0?s.name:'')+'</div>';
+        });
+      });
+      html+='<div class="tl-now" style="left:'+((wib.getHours()*60+wib.getMinutes())/14.4)+'%"></div>';
+      bar.innerHTML=html;
     }
   }
   window._renderSessions=renderSessions;
@@ -558,18 +562,21 @@ window.calcSwap=function(){
   }
   document.getElementById('swap-stats').innerHTML=html;
 
-  var tripleDay='Rabu';
-  var detail='<b>Arah:</b> '+(dir==='buy'?'Buy (Long)':'Sell (Short)')+'<br>'
-    +'<b>Tipe Rate:</b> '+(rateType==='point'?'Point (dikonversi ke USD)':'USD/lot')+'<br>'
-    +'<b>Swap Rate '+dir+':</b> '+rateLabel+'<br>'
-    +'<b>Lot:</b> '+lot+'<br>'
-    +'<b>Swap per Malam:</b> '+swapPerNight.toFixed(4)+' USD<br>'
-    +'<b>Durasi:</b> '+days+' malam<br>'
-    +'<b>Triple Swap:</b> Hari '+tripleDay+' dihitung 3x (weekend rollover)<br><br>'
-    +'<span style="color:var(--red)">Total biaya swap: <b>-'+Math.abs(totalSwap).toFixed(4)+' USD</b> selama '+days+' malam.</span>';
+  var kv=function(k,v,c){return '<div'+(c?' class="'+c+'"':'')+'><span>'+k+'</span><b>'+v+'</b></div>';};
+  var detail='<div class="tl-kv">'
+    +kv('Arah',dir==='buy'?'Buy (Long)':'Sell (Short)')
+    +kv('Tipe Rate',rateType==='point'?'Point (dikonversi ke USD)':'USD/lot')
+    +kv('Swap Rate '+dir,rateLabel)
+    +kv('Lot',lot)
+    +kv('Swap per Malam',swapPerNight.toFixed(4)+' USD')
+    +kv('Durasi',days+' malam')
+    +kv('Triple Swap','Rabu dihitung 3x (rollover weekend)')
+    +kv(isPos?'Total swap diterima':'Total biaya swap','<span class="'+(isPos?'p-pos':'p-neg')+'">'+(isPos?'+':'-')+Math.abs(totalSwap).toFixed(4)+' USD</span>','tot')
+    +'</div>';
   var detEl=document.getElementById('swap-detail');
   detEl.innerHTML=detail;
   document.getElementById('swap-result').style.display='block';
+  window._scrollRes('swap-result');
 };
 
 /* Slug generator */
@@ -616,7 +623,7 @@ async function aiRenderQuota() {
   let dotsHtml = '';
   for (let i = 0; i < AI_DAILY_LIMIT; i++) {
     const filled = i < remaining;
-    dotsHtml += `<div style="width:22px;height:8px;border-radius:12px;background:${filled ? 'var(--gold)' : 'var(--bg4)'};border:1px solid var(--card-border);transition:background .3s"></div>`;
+    dotsHtml += `<div class="tl-dot${filled ? ' on' : ''}"></div>`;
   }
   dots.innerHTML = dotsHtml;
   txt.textContent = `${remaining}/${AI_DAILY_LIMIT} tersisa`;
@@ -697,7 +704,7 @@ window.aiHandleFile = aiHandleFile;
 
 window.aiHandleDrop = function(e) {
   e.preventDefault();
-  e.currentTarget.style.borderColor = 'var(--card-border)';
+  e.currentTarget.classList.remove('drag');
   const file = e.dataTransfer.files[0];
   if (file) aiHandleFile(file);
 };
@@ -920,8 +927,7 @@ function csUpsellHtml(limitHit){
       <div>› Trading Journal, Kalkulator Lot &amp; Risk, Kalkulator Swap</div>
       <div>› Sinyal harian XAU/USD, live session &amp; komunitas VIP 24 jam</div>
     </div>
-    <a href="https://wa.me/6285773375679?text=Halo%20Admin,%20saya%20ingin%20upgrade%20ke%20VIP!" target="_blank" rel="noopener noreferrer" class="vll-btn" style="display:inline-block;margin:4px">Admin 1 →</a>
-    <a href="https://wa.me/6285717426626?text=Halo%20Admin,%20saya%20ingin%20upgrade%20ke%20VIP!" target="_blank" rel="noopener noreferrer" class="vll-btn" style="display:inline-block;margin:4px">Admin 2 →</a>
+    <a href="https://wa.me/6285773375679?text=Halo%20Admin,%20saya%20ingin%20upgrade%20ke%20VIP!" target="_blank" rel="noopener noreferrer" class="vll-btn" style="display:inline-block;margin:4px">Hubungi Admin →</a>
   </div>`;
 }
 
@@ -935,8 +941,8 @@ function consultRender(pending){
   const sessLeft = Math.max(0, lim.sessions - st.sessions);
   const dots = document.getElementById('cs-sess-dots');
   if(dots){
-    let h=''; for(let i=0;i<lim.sessions;i++){ h+=`<div style="width:26px;height:8px;border-radius:12px;background:${i<sessLeft?'var(--gold)':'var(--bg4)'};border:1px solid var(--card-border);transition:background .3s"></div>`; }
-    dots.innerHTML = h + `<span style="font-size:.62rem;color:${sessLeft===0?'var(--red)':'var(--text2)'};margin-left:6px">${sessLeft}/${lim.sessions} tersisa</span>`;
+    let h=''; for(let i=0;i<lim.sessions;i++){ h+=`<div class="tl-dot${i<sessLeft?' on':''}"></div>`; }
+    dots.innerHTML = h + `<span style="font-size:.62rem;color:${sessLeft===0?'var(--red)':'var(--text2)'};margin-left:8px">${sessLeft}/${lim.sessions} tersisa</span>`;
   }
   const tier = document.getElementById('cs-tier'); if(tier) tier.textContent = window._isAdmin ? 'ADMIN' : (vip ? 'VIP' : 'REGULAR');
   const cnt = st.active ? st.count : 0;
@@ -1357,3 +1363,43 @@ function updateHeroCard(p,prev){
   document.getElementById('hcc-pct').className='hcc-metric-v '+(chgPct>=0?'up':'dn');
 }
 window.updateHeroCard=updateHeroCard;
+
+
+/* ===== Journal: bantuan form catat trade (pilihan arah, pratinjau risiko/hasil) ===== */
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  function num(id){var e=$(id),v=e?parseFloat(e.value):NaN;return isNaN(v)?null:v}
+  function m(n){var a=Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return(n<0?'-':'+')+'$'+a}
+  function prev(){
+    var rr=$('jr-rr'),pl=$('jr-pl'),d=$('f-dir');if(!rr||!pl||!d)return;
+    var e=num('f-entry'),sl=num('f-sl'),tp=num('f-tp'),sz=num('f-size')||1,ex=num('f-exit'),lg=d.value==='Long',h=[],risk=null,rw=null;
+    if(e!==null&&sl!==null){
+      if(lg?sl>=e:sl<=e)h.push('<span class="w">Stop loss untuk '+(lg?'Long harus di bawah':'Short harus di atas')+' harga entry.</span>');
+      else{risk=Math.abs(e-sl)*sz;h.push('Risiko kalau kena SL: <b class="n">'+m(-risk)+'</b>')}
+    }
+    if(e!==null&&tp!==null){
+      if(lg?tp<=e:tp>=e)h.push('<span class="w">Take profit untuk '+(lg?'Long harus di atas':'Short harus di bawah')+' harga entry.</span>');
+      else{rw=Math.abs(tp-e)*sz;h.push('Potensi untung kalau kena TP: <b class="p">'+m(rw)+'</b>')}
+    }
+    if(risk&&rw)h.push('Perbandingan risiko : untung = 1 : '+(rw/risk).toFixed(1));
+    rr.innerHTML=h.join('<br>');
+    if(ex!==null&&e!==null){
+      var p=(lg?ex-e:e-ex)*sz;
+      pl.innerHTML='Hasil trade ini: <b class="'+(p>=0?'p':'n')+'">'+m(p)+'</b>'+(risk?' ('+(p/risk>0?'+':'')+(p/risk).toFixed(2)+'R)':'');
+    }else pl.innerHTML='';
+  }
+  function sync(){
+    document.querySelectorAll('.jr-seg').forEach(function(sg){
+      var sel=$(sg.getAttribute('data-for'));if(!sel)return;
+      sg.querySelectorAll('button').forEach(function(b){var on=b.getAttribute('data-v')===sel.value;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});
+    });
+    prev();
+  }
+  document.addEventListener('click',function(ev){
+    var b=ev.target.closest&&ev.target.closest('.jr-seg button');if(!b)return;
+    var sel=$(b.parentNode.getAttribute('data-for'));if(!sel)return;
+    sel.value=b.getAttribute('data-v');sel.dispatchEvent(new Event('change',{bubbles:true}));sync();
+  });
+  document.addEventListener('input',function(ev){if(ev.target.closest&&ev.target.closest('.jr-modal'))prev()});
+  window._jrSync=sync;
+})();

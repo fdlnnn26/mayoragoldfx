@@ -410,7 +410,7 @@ function close(){
 
 /* tombol di Journal (hanya terlihat oleh VIP: ditaruh di dalam #vip-cnt-dash) */
 function mountButton(){
-  var host = document.getElementById('vip-cnt-dash');
+  var host = (document.getElementById('jr-actions')||document.getElementById('vip-cnt-dash'));
   if (!host || host.querySelector('.sc-open')) return !!host;
   injectCss();
   var bar = document.createElement('div'); bar.className = 'sc-bar';

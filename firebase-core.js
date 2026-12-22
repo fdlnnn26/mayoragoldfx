@@ -1381,39 +1381,62 @@ function autoCheck(){
     if(t.exit!==null)return;
     const cp=window._lp[t.symbol];if(!cp)return;
     if(t.type==='limit'&&!t.activated){
-      if(t.dir==='Long'?cp<=t.entry:cp>=t.entry){t.activated=true;toast(t.symbol,'Limit triggered','#C9A84C');changed=true;}
+      if(t.dir==='Long'?cp<=t.entry:cp>=t.entry){t.activated=true;toast(t.symbol,'Limit order aktif','#C9A84C');changed=true;}
       else return;
     }
-    if(t.sl&&(t.dir==='Long'?cp<=t.sl:cp>=t.sl)){t.exit=t.sl;t.closedReason='SL';t.date_close=new Date().toISOString().slice(0,10);toast(t.symbol,'Stop Loss hit','#E05A5A');changed=true;}
-    if(!t.exit&&t.tp&&(t.dir==='Long'?cp>=t.tp:cp<=t.tp)){t.exit=t.tp;t.closedReason='TP';t.date_close=new Date().toISOString().slice(0,10);toast(t.symbol,'Take Profit hit','#3DBA7A');changed=true;}
+    if(t.sl&&(t.dir==='Long'?cp<=t.sl:cp>=t.sl)){t.exit=t.sl;t.closedReason='SL';t.date_close=new Date().toISOString().slice(0,10);toast(t.symbol,'Stop Loss kena','#E05A5A');changed=true;}
+    if(!t.exit&&t.tp&&(t.dir==='Long'?cp>=t.tp:cp<=t.tp)){t.exit=t.tp;t.closedReason='TP';t.date_close=new Date().toISOString().slice(0,10);toast(t.symbol,'Take Profit kena','#3DBA7A');changed=true;}
   });
   return changed;
 }
+
+const fmtD=s=>{if(!s)return'—';const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return mesc(s);const B=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];return(+m[3])+' '+B[+m[2]-1]+' '+m[1];};
+const fmtS=n=>n===null||isNaN(n)?'—':(n>0?'+':'')+fmtM(n);
 
 function renderStats(){
   const closed=trades.filter(t=>t.exit!==null),open=trades.filter(t=>t.exit===null&&(t.type!=='limit'||t.activated));
   const wins=closed.filter(t=>calcPnl(t)>0),totalPnl=closed.reduce((a,t)=>a+calcPnl(t),0);
   const wr=closed.length?(wins.length/closed.length*100):0,avgR=closed.length?closed.reduce((a,t)=>{const r=calcR(t);return a+(r||0);},0)/closed.length:0;
   const openPnl=open.reduce((a,t)=>{const p=calcOpnl(t);return a+(p||0);},0);
+  const none=!closed.length;
   document.getElementById('stats-row').innerHTML=[
-    {l:'Total P&L',v:fmtM(totalPnl),c:totalPnl>=0?'g':'r',s:closed.length+' closed'},
-    {l:'Win Rate',v:wr.toFixed(0)+'%',c:wr>=50?'g':'r',s:wins.length+'W/'+(closed.length-wins.length)+'L'},
-    {l:'Avg R',v:(avgR>0?'+':'')+avgR.toFixed(2)+'R',c:avgR>=1?'g':'r',s:'Risk-adjusted'},
-    {l:'Open',v:open.length,c:'',s:fmtM(openPnl)+' unrealized'},
-    {l:'Total Trades',v:trades.length,c:'',s:closed.length+' closed'}
-  ].map(s=>`<div class="scard"><div class="scard-l">${s.l}</div><div class="scard-v ${s.c}">${s.v}</div><div class="scard-sub">${s.s}</div></div>`).join('');
+    {l:'Total untung/rugi',v:none?'—':fmtS(totalPnl),c:none?'':totalPnl>=0?'g':'r',s:none?'Muncul setelah ada trade selesai':'dari '+closed.length+' trade selesai'},
+    {l:'Persen menang',v:none?'—':wr.toFixed(0)+'%',c:none?'':wr>=50?'g':'r',s:none?'Belum ada data':wins.length+' menang, '+(closed.length-wins.length)+' kalah'},
+    {l:'Rata-rata hasil (R)',v:none?'—':(avgR>0?'+':'')+avgR.toFixed(2)+'R',c:none?'':avgR>0?'g':'r',s:none?'1R = besar risiko per trade':'tiap trade rata-rata '+(avgR>=0?'untung ':'rugi ')+Math.abs(avgR).toFixed(2)+'x risiko'},
+    {l:'Posisi berjalan',v:open.length,c:'',s:open.length?'floating '+fmtS(openPnl):'tidak ada posisi terbuka'}
+  ].map(s=>`<div class="jr-stat"><div class="jr-stat-l">${s.l}</div><div class="jr-stat-v ${s.c}">${s.v}</div><div class="jr-stat-s">${s.s}</div></div>`).join('');
+  const sm=document.getElementById('jr-summary');
+  if(sm){
+    if(!trades.length){sm.style.display='none';}
+    else{
+      sm.style.display='';
+      let h;
+      if(none){h=`Kamu punya <b>${open.length}</b> posisi berjalan. Hasil akan dihitung setelah ada trade yang ditutup.`;}
+      else{
+        const ab=fmtM(Math.abs(totalPnl));
+        h=`Dari <b>${closed.length}</b> trade selesai, <b>${wins.length}</b> menang dan <b>${closed.length-wins.length}</b> kalah. Total kamu <b class="${totalPnl>=0?'p':'n'}">${totalPnl>=0?'untung':'rugi'} ${ab}</b>. Rata-rata tiap trade ${avgR>=0?'untung':'rugi'} <b>${Math.abs(avgR).toFixed(2)}R</b> (1R = sebesar risiko yang kamu ambil).`;
+        if(closed.length<5)h+=' Datanya masih sedikit, jadi belum cukup untuk menilai strategi.';
+      }
+      sm.innerHTML=h;
+    }
+  }
 }
 
 function renderOpen(){
   const open=trades.filter(t=>t.exit===null);
-  const tb=document.getElementById('open-tbody');
+  const box=document.getElementById('open-tbody');
   const SD=window.SYM_D||{};
-  if(!open.length){tb.innerHTML=`<tr><td colspan="10"><div class="empty-state">No open positions</div></td></tr>`;return;}
-  tb.innerHTML=open.map(t=>{
+  if(!open.length){box.innerHTML=`<div class="jr-none">Tidak ada posisi yang sedang berjalan.<br>Tekan <b>+ Catat Trade</b> untuk menambah.</div>`;return;}
+  box.innerHTML=open.map(t=>{
+    const id=mesc(t._docId||t.id);
     const cp=window._lp[t.symbol],isLim=t.type==='limit'&&!t.activated;
     const pnl=isLim?null:calcOpnl(t),pnlPct=(pnl!==null&&t.entry&&t.size)?(pnl/(t.entry*t.size)*100):null;
-    const prog=!isLim?calcProg(t):null,pc=prog!==null?(prog>66?'#3DBA7A':prog>33?'#C9A84C':'#E05A5A'):'var(--text3)';
-    return`<tr><td><span class="td-sym">${mesc(SD[t.symbol]||t.symbol)}</span></td><td><span class="badge ${mesc(String(t.dir).toLowerCase())}">${mesc(t.dir)}</span></td><td>${fmtP(t.entry,t.symbol)}</td><td style="font-family:'Space Grotesk',sans-serif;font-size:1rem">${cp?fmtP(cp,t.symbol):'—'}</td><td><span style="color:var(--red)">${t.sl?fmtP(t.sl,t.symbol):'—'}</span>/<span style="color:var(--green)">${t.tp?fmtP(t.tp,t.symbol):'—'}</span></td><td>${mesc(t.size)}</td><td class="${pnl===null?'':pnl>=0?'p-pos':'p-neg'}">${pnl===null?`<span style="color:var(--text3)">${isLim?'Pending':'—'}</span>`:fmtM(pnl)+` <span style="opacity:.5;font-size:.6rem">(${fmtPct(pnlPct)})</span>`}</td><td>${prog!==null?`<div class="prog-wrap"><div class="prog-bar"><div class="prog-fill" style="width:${prog.toFixed(0)}%;background:${pc}"></div></div><div class="prog-txt">${prog.toFixed(0)}%</div></div>`:isLim?`<span style="font-size:.6rem;color:var(--text3)">Waiting</span>`:'—'}</td><td>${isLim?'<span class="badge lim">Limit</span>':'<span class="badge open">Open</span>'}</td><td><div class="row-actions"><button class="act-btn" onclick="window._editTrade('${t._docId||t.id}')">Edit</button><button class="act-btn del" onclick="window._delTrade('${t._docId||t.id}')">Del</button></div></td></tr>`;
+    const prog=!isLim?calcProg(t):null,pc=prog!==null?(prog>66?'#34D399':prog>33?'#C9A84C':'#F87171'):'var(--text3)';
+    const pnlH=pnl===null?`<div class="jr-pnl wait">${isLim?'Menunggu harga':'Menunggu harga live'}</div>`:`<div class="jr-pnl ${pnl>=0?'pos':'neg'}">${fmtS(pnl)}<small>${fmtPct(pnlPct)}</small></div>`;
+    const bar=prog!==null?`<div><div class="jr-prog-bar"><i style="width:${prog.toFixed(0)}%;background:${pc}"></i></div><div class="jr-prog-t"><span>Stop loss</span><span>${prog.toFixed(0)}% menuju target</span><span>Take profit</span></div></div>`:'';
+    return`<article class="jr-pos"><div class="jr-pos-h"><div class="jr-sym"><b>${mesc(SD[t.symbol]||t.symbol)}</b><span class="badge ${mesc(String(t.dir).toLowerCase())}">${mesc(t.dir)}</span><span class="badge ${isLim?'lim':'open'}">${isLim?'Limit, menunggu':'Berjalan'}</span></div>${pnlH}</div>
+<div class="jr-px"><div><span>Entry</span>${fmtP(t.entry,t.symbol)}</div><div><span>Harga sekarang</span>${cp?fmtP(cp,t.symbol):'—'}</div><div class="sl"><span>Stop loss</span>${t.sl?fmtP(t.sl,t.symbol):'—'}</div><div class="tp"><span>Take profit</span>${t.tp?fmtP(t.tp,t.symbol):'—'}</div></div>${bar}
+<div class="jr-acts">${isLim?'':`<button type="button" class="jr-b main" onclick="window._closeTrade('${id}')">Tutup Posisi</button>`}<button type="button" class="jr-b" onclick="window._editTrade('${id}')">Edit</button><button type="button" class="jr-b del" onclick="window._delTrade('${id}')">Hapus</button></div></article>`;
   }).join('');
 }
 
@@ -1422,11 +1445,14 @@ function renderHistory(){
   let data=trades.filter(t=>t.exit!==null);
   if(window._histFlt==='win') data=data.filter(t=>calcPnl(t)>0);
   if(window._histFlt==='loss') data=data.filter(t=>calcPnl(t)<=0);
-  const tb=document.getElementById('hist-tbody');
-  if(!data.length){tb.innerHTML=`<tr><td colspan="9"><div class="empty-state">No trades found</div></td></tr>`;return;}
-  tb.innerHTML=[...data].reverse().map(t=>{
-    const pnl=calcPnl(t),r=calcR(t),rb=t.closedReason?`<span class="badge ${t.closedReason==='TP'?'tp':'sl'}" style="margin-left:4px">${t.closedReason}</span>`:'';
-    return`<tr><td>${mesc(t.date_close||t.date)}</td><td><span class="td-sym">${mesc(SD[t.symbol]||t.symbol)}</span></td><td><span class="badge ${mesc(String(t.dir).toLowerCase())}">${mesc(t.dir)}</span></td><td>${fmtP(t.entry,t.symbol)}</td><td>${fmtP(t.exit,t.symbol)}${rb}</td><td>${mesc(t.size)}</td><td class="${pnl>0?'p-pos':'p-neg'}">${fmtM(pnl)}</td><td class="${r&&r>=1?'p-pos':r&&r<0?'p-neg':'p-neu'}">${r!==null?(r>0?'+':'')+r+'R':'—'}</td><td><div class="row-actions"><button class="act-btn" onclick="window._editTrade('${t._docId||t.id}')">Edit</button><button class="act-btn del" onclick="window._delTrade('${t._docId||t.id}')">Del</button></div></td></tr>`;
+  const box=document.getElementById('hist-tbody');
+  if(!data.length){box.innerHTML=`<div class="jr-none">${trades.some(t=>t.exit!==null)?'Tidak ada trade untuk filter ini.':'Belum ada trade yang selesai.<br>Trade muncul di sini setelah kamu menutup posisi.'}</div>`;return;}
+  box.innerHTML=[...data].reverse().map(t=>{
+    const id=mesc(t._docId||t.id);
+    const pnl=calcPnl(t),r=calcR(t);
+    const rb=t.closedReason?`<span class="badge ${t.closedReason==='TP'?'tp':'sl'}">kena ${t.closedReason}</span>`:'';
+    const extra=['size '+mesc(t.size)].concat(t.tag?[mesc(t.tag)]:[]).join(' · ');
+    return`<div class="jr-row"><div class="jr-r1"><div class="jr-sym"><b>${mesc(SD[t.symbol]||t.symbol)}</b><span class="badge ${mesc(String(t.dir).toLowerCase())}">${mesc(t.dir)}</span></div><div class="jr-rd">${fmtD(t.date_close||t.date)}</div></div><div class="jr-r2">${fmtP(t.entry,t.symbol)} → ${fmtP(t.exit,t.symbol)}${rb}<small>${extra}</small></div><div class="jr-r3 ${pnl>0?'pos':'neg'}">${fmtS(pnl)}<small>${r!==null?(r>0?'+':'')+r+'R':'tanpa SL'}</small></div><div class="jr-r4"><button type="button" class="jr-b" onclick="window._editTrade('${id}')">Edit</button><button type="button" class="jr-b del" onclick="window._delTrade('${id}')">Hapus</button></div></div>`;
   }).join('');
 }
 window._renderHistory=renderHistory;
@@ -1434,19 +1460,19 @@ window._renderHistory=renderHistory;
 function renderEquity(){
   const closed=trades.filter(t=>t.exit!==null).sort((a,b)=>(a.date_close||a.date).localeCompare(b.date_close||b.date));
   let cum=0;const pts=[{v:0}];closed.forEach(t=>{cum+=calcPnl(t);pts.push({v:cum})});
-  if(pts.length<2){document.getElementById('eq-svg').innerHTML='';return;}
+  if(pts.length<2){document.getElementById('eq-svg').innerHTML='<text x="220" y="66" text-anchor="middle" fill="#8a8a92" font-size="15" font-family="DM Sans,sans-serif">Grafik muncul setelah ada trade selesai</text>';return;}
   const vals=pts.map(p=>p.v),mn=Math.min(...vals),mx=Math.max(...vals),rng=mx-mn||1;
   const W=440,H=120,pad=16,xS=(W-2*pad)/(pts.length-1),yS=(H-2*pad)/rng;
   const pstr=pts.map((p,i)=>`${(pad+i*xS).toFixed(1)},${(H-pad-(p.v-mn)*yS).toFixed(1)}`).join(' ');
   const lx=(pad+(pts.length-1)*xS).toFixed(1),ly=(H-pad-(pts[pts.length-1].v-mn)*yS).toFixed(1);
-  document.getElementById('eq-svg').innerHTML=`<defs><linearGradient id="eqg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#C9A84C" stop-opacity=".2"/><stop offset="100%" stop-color="#C9A84C" stop-opacity="0"/></linearGradient></defs><polyline points="${pstr}" stroke="#C9A84C" stroke-width="2" fill="none"/><circle cx="${lx}" cy="${ly}" r="3.5" fill="#C9A84C"/>`;
+  document.getElementById('eq-svg').innerHTML=`<defs><linearGradient id="eqg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#C9A84C" stop-opacity=".2"/><stop offset="100%" stop-color="#C9A84C" stop-opacity="0"/></linearGradient></defs><polyline points="${pstr}" stroke="#C9A84C" stroke-width="2.5" fill="none" stroke-linejoin="round"/><circle cx="${lx}" cy="${ly}" r="4" fill="#C9A84C"/>`;
 }
 
 function renderBkd(){
   const SD=window.SYM_D||{};const syms={};
   trades.filter(t=>t.exit).forEach(t=>{const p=calcPnl(t);syms[t.symbol]=(syms[t.symbol]||0)+p;});
   const arr=Object.entries(syms).sort((a,b)=>b[1]-a[1]);
-  if(!arr.length){document.getElementById('bkd-list').innerHTML='<div class="empty-state" style="padding:20px">No closed trades</div>';return;}
+  if(!arr.length){document.getElementById('bkd-list').innerHTML='<div class="jr-none">Belum ada trade selesai</div>';return;}
   const maxA=Math.max(...arr.map(a=>Math.abs(a[1])));
   document.getElementById('bkd-list').innerHTML=arr.map(([sym,pnl])=>`<div class="bk-row"><span class="bk-sym">${SD[sym]||sym}</span><div class="bk-bar-wrap"><div class="bk-bar" style="width:${(Math.abs(pnl)/maxA*100).toFixed(1)}%;background:${pnl>=0?'#3DBA7A':'#E05A5A'}"></div></div><span class="bk-val ${pnl>=0?'p-pos':'p-neg'}">${fmtM(pnl)}</span></div>`).join('');
 }
@@ -1455,8 +1481,8 @@ function renderNotes(){
   const SD=window.SYM_D||{};
   const notes=trades.filter(t=>t.notes);
   const g=document.getElementById('notes-grid');
-  if(!notes.length){g.innerHTML=`<div class="empty-state" style="grid-column:1/-1">No journal notes yet</div>`;return;}
-  g.innerHTML=[...notes].reverse().map(t=>`<div class="note-card"><div class="note-sym">${mesc(SD[t.symbol]||t.symbol)}</div><div class="note-date">${mesc(t.date)} · ${mesc(t.dir)}</div><div class="note-txt">${mesc(t.notes)}</div>${t.tag?`<div class="note-tag">${mesc(t.tag)}</div>`:''}</div>`).join('');
+  if(!notes.length){g.innerHTML=`<div class="jr-none">Belum ada catatan.<br>Isi kolom Catatan saat mencatat trade, nanti muncul di sini.</div>`;return;}
+  g.innerHTML=[...notes].reverse().map(t=>`<div class="note-card"><div class="note-sym">${mesc(SD[t.symbol]||t.symbol)}</div><div class="note-date">${fmtD(t.date)} · ${mesc(t.dir)}</div><div class="note-txt">${mesc(t.notes)}</div>${t.tag?`<div class="note-tag">${mesc(t.tag)}</div>`:''}</div>`).join('');
 }
 
 /* ── Share Card: statistik untuk kartu hasil + loader lazy ── */
@@ -1489,19 +1515,19 @@ let _shareLoaded=false;
 function ensureShareCard(){
   if(_shareLoaded||!(isVip||isAdmin))return;
   _shareLoaded=true;
-  const s=document.createElement('script');s.src='/share-card.js?v=1';s.async=true;
+  const s=document.createElement('script');s.src='/share-card.js?v=2';s.async=true;
   s.onerror=()=>{_shareLoaded=false;};
   document.head.appendChild(s);
-  const r=document.createElement('script');r.src='/risk-sim.js?v=1';r.async=true;document.head.appendChild(r);
-  const u=document.createElement('script');u.src='/journal-ui.js?v=1';u.async=true;document.head.appendChild(u);
+  const r=document.createElement('script');r.src='/risk-sim.js?v=2';r.async=true;document.head.appendChild(r);
+  const u=document.createElement('script');u.src='/journal-ui.js?v=2';u.async=true;document.head.appendChild(u);
 }
-function renderAll(){renderStats();renderOpen();renderHistory();renderEquity();renderBkd();renderNotes();ensureShareCard();}
+function renderAll(){const em=document.getElementById('jr-empty');if(em)em.style.display=trades.length?'none':'block';renderStats();renderOpen();renderHistory();renderEquity();renderBkd();renderNotes();ensureShareCard();}
 
 window.openModal=t=>{
   if(!isVip&&!isAdmin){toast('MGF','Fitur VIP — hubungi admin','#C9A84C');return;}
-  document.getElementById('modal-ttl').textContent=t?'Edit Trade':'Log New Trade';
+  document.getElementById('modal-ttl').textContent=t?'Edit Trade':'Catat Trade Baru';
   document.getElementById('edit-id').value=t?t._docId||t.id:'';
-  ['sym','dir','type'].forEach(f=>document.getElementById('f-'+f).value=t?t[f]:(f==='sym'?'XAUUSD':f==='dir'?'Long':'market'));
+  [['sym','symbol'],['dir','dir'],['type','type']].forEach(([f,k])=>document.getElementById('f-'+f).value=t?(t[k]||(f==='type'?'market':'')):(f==='sym'?'XAUUSD':f==='dir'?'Long':'market'));
   document.getElementById('f-entry').value=t?t.entry:'';
   document.getElementById('f-exit').value=t&&t.exit?t.exit:'';
   document.getElementById('f-sl').value=t&&t.sl?t.sl:'';
@@ -1511,6 +1537,8 @@ window.openModal=t=>{
   document.getElementById('f-notes').value=t?t.notes:'';
   document.getElementById('f-tag').value=t?t.tag:'';
   document.getElementById('overlay').classList.add('open');
+  const mb=document.querySelector('#overlay .modal-body');if(mb)mb.scrollTop=0;
+  if(window._jrSync)window._jrSync();
 };
 window.closeModal=()=>document.getElementById('overlay').classList.remove('open');
 document.getElementById('overlay').addEventListener('click',e=>{if(e.target===document.getElementById('overlay'))window.closeModal();});
@@ -1520,8 +1548,18 @@ window._editTrade = docId => {
   if(t) window.openModal(t);
 };
 
+window._closeTrade = docId => {
+  const t = trades.find(x=>(x._docId||x.id)===docId);
+  if(!t) return;
+  window.openModal(t);
+  document.getElementById('modal-ttl').textContent='Tutup Posisi';
+  const ex=document.getElementById('f-exit'),cp=window._lp[t.symbol];
+  if(cp) ex.value=cp.toFixed(sDec(t.symbol)); else setTimeout(()=>ex.focus(),80);
+  if(window._jrSync)window._jrSync();
+};
+
 window._delTrade = async docId => {
-  if(!confirm('Delete this trade?')) return;
+  if(!confirm('Hapus trade ini?')) return;
   if(!window._curUser) return;
   const t = trades.find(x=>(x._docId||x.id)===docId);
   if(t?._docId){
@@ -1556,7 +1594,7 @@ window.saveTrade = async ()=>{
     notes:document.getElementById('f-notes').value.trim(),
     tag:document.getElementById('f-tag').value.trim(),
     closedReason:existing?.closedReason||null,
-    date_close:existing?.date_close||null,
+    date_close:existing?.date_close||(exitVal?new Date().toISOString().slice(0,10):null),
   };
   if(editDocId){
     trades=trades.map(t=>(t._docId||t.id)===editDocId?obj:t);
